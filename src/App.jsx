@@ -90,7 +90,7 @@ function TitleScreen({ onStart }) {
 
       {/* Logo / Title */}
       <motion.div
-        className="text-center mb-8"
+        className="text-center mb-12"
         initial={{ y: -60, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.3 }}
@@ -157,7 +157,7 @@ function TitleScreen({ onStart }) {
 
       {/* Mission Types Preview */}
       <motion.div
-        className="flex gap-3 mb-6"
+        className="flex gap-6 mb-12 justify-center"
         initial={{ y: 30, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.5 }}
@@ -169,7 +169,7 @@ function TitleScreen({ onStart }) {
         ].map((mission, i) => (
           <motion.div
             key={mission.label}
-            className="glass-panel px-3 py-2 flex flex-col items-center gap-1"
+            className="glass-panel px-5 py-3 flex flex-col items-center gap-2"
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.6 + i * 0.1, type: 'spring' }}
@@ -231,7 +231,7 @@ function TitleScreen({ onStart }) {
 
       {/* Instructions */}
       <motion.div
-        className="mt-6 glass-panel px-6 py-4 max-w-sm text-center"
+        className="mt-12 glass-panel px-6 py-4 max-w-sm text-center"
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.9 }}

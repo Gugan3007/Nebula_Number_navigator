@@ -104,39 +104,84 @@ function generateWrongAnswers(correct, count = 2, maxOffset = 3) {
 export function generateFuelEngineQuestion(level) {
     let num1, num2, operator, answer;
 
-    if (level <= 2) {
-        // Simple addition
-        num1 = randomInt(1, 9);
-        num2 = randomInt(1, 9);
+    if (level === 1) {
+        // Level 1: Simple Addition (Sum <= 10)
+        num1 = randomInt(1, 5);
+        num2 = randomInt(1, 5);
         operator = '+';
         answer = num1 + num2;
-    } else if (level <= 4) {
-        operator = Math.random() > 0.5 ? '+' : '-';
-        if (operator === '+') {
-            num1 = randomInt(1, 12);
-            num2 = randomInt(1, 12);
+    } else if (level === 2) {
+        // Level 2: Addition (Sum <= 20) & Subtraction
+        if (Math.random() > 0.5) {
+            num1 = randomInt(5, 12);
+            num2 = randomInt(2, 8);
+            operator = '+';
             answer = num1 + num2;
         } else {
-            // Ensure positive result
-            num1 = randomInt(5, 15);
-            num2 = randomInt(1, num1 - 1);
+            num1 = randomInt(8, 20);
+            num2 = randomInt(2, 7);
+            operator = '-';
             answer = num1 - num2;
         }
-    } else {
-        operator = Math.random() > 0.4 ? '+' : '-';
-        if (operator === '+') {
-            num1 = randomInt(1, 20);
-            num2 = randomInt(1, 20);
-            answer = num1 + num2;
+    } else if (level <= 4) {
+        // Levels 3-4: Intro to Multiplication & Larger +/-
+        const roll = Math.random();
+        if (roll < 0.4) {
+            // Intro Multiplication (2x to 5x tables)
+            num1 = randomInt(2, 5);
+            num2 = randomInt(2, 9);
+            operator = '×';
+            answer = num1 * num2;
         } else {
-            num1 = randomInt(5, 20);
-            num2 = randomInt(1, num1 - 1);
-            answer = num1 - num2;
+            // Harder Add/Sub
+            operator = Math.random() > 0.5 ? '+' : '-';
+            if (operator === '+') {
+                num1 = randomInt(15, 30);
+                num2 = randomInt(5, 20);
+                answer = num1 + num2;
+            } else {
+                num1 = randomInt(20, 50);
+                num2 = randomInt(5, 15);
+                answer = num1 - num2;
+            }
+        }
+    } else {
+        // Level 5+: Full Challenge (Add/Sub/Mul/Div)
+        const roll = Math.random();
+        if (roll < 0.25) {
+            // Division (Integer result)
+            const divisor = randomInt(2, 9);
+            const quotient = randomInt(2, 9);
+            num1 = divisor * quotient;
+            num2 = divisor;
+            operator = '÷';
+            answer = quotient;
+        } else if (roll < 0.5) {
+            // Multiplication (up to 12x12)
+            num1 = randomInt(3, 12);
+            num2 = randomInt(3, 12);
+            operator = '×';
+            answer = num1 * num2;
+        } else {
+            // Large Add/Sub
+            if (Math.random() > 0.5) {
+                num1 = randomInt(20, 100);
+                num2 = randomInt(10, 50);
+                operator = '+';
+                answer = num1 + num2;
+            } else {
+                num1 = randomInt(50, 150);
+                num2 = randomInt(10, 50);
+                operator = '-';
+                answer = num1 - num2;
+            }
         }
     }
 
     const answerColor = randomColor();
-    const wrongs = generateWrongAnswers(answer);
+    // Use wider wrong answers for harder levels to avoid obvious guesses
+    const maxOffset = level <= 2 ? 3 : randomInt(3, 8);
+    const wrongs = generateWrongAnswers(answer, 2, maxOffset);
 
     const choices = shuffleArray([
         { value: answer, color: answerColor, isCorrect: true },
@@ -152,7 +197,7 @@ export function generateFuelEngineQuestion(level) {
         answerColor,
         choices,
         // Visual math dots only for level 1
-        showDots: level <= 1,
+        showDots: level === 1,
     };
 }
 
@@ -221,11 +266,11 @@ export function generateBalanceCargoQuestion(level) {
         num1 = randomInt(1, 10);
         num2 = randomInt(1, 10);
     } else if (level <= 4) {
-        num1 = randomInt(1, 20);
-        num2 = randomInt(1, 20);
+        num1 = randomInt(10, 50);
+        num2 = randomInt(10, 50);
     } else {
-        num1 = randomInt(5, 30);
-        num2 = randomInt(5, 30);
+        num1 = randomInt(20, 100);
+        num2 = randomInt(20, 100);
     }
 
     // Determine correct answer
