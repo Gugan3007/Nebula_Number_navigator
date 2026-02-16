@@ -23,23 +23,26 @@ const PARTICLE_COLORS = [
     '#c084fc', // purple
 ];
 
-// Generate random particles
-function generateParticles(count = 40) {
+// Generate random particles (Burst + Rain)
+function generateParticles(count = 60) {
     return Array.from({ length: count }, (_, i) => {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
-        const velocity = 80 + Math.random() * 200;
-        const size = 4 + Math.random() * 10;
+        const isRain = i > count * 0.6; // 40% burst, 60% rain
+        const angle = (Math.PI * 2 * i) / (count * 0.6) + (Math.random() - 0.5) * 0.5;
+        const velocity = 100 + Math.random() * 250;
+        const size = 6 + Math.random() * 8;
 
         return {
             id: i,
-            x: Math.cos(angle) * velocity,
-            y: Math.sin(angle) * velocity,
+            isRain,
+            x: isRain ? (Math.random() * 100 - 50) + "vw" : Math.cos(angle) * velocity,
+            y: isRain ? -150 : Math.sin(angle) * velocity,
+            targetY: isRain ? window.innerHeight + 100 : Math.sin(angle) * velocity * 1.5 + 200, // add gravity
             rotation: Math.random() * 720 - 360,
             size,
             color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
-            shape: ['circle', 'star', 'diamond'][Math.floor(Math.random() * 3)],
-            delay: Math.random() * 0.15,
-            duration: 0.8 + Math.random() * 0.6,
+            shape: ['circle', 'star', 'diamond', 'triangle', 'heart'][Math.floor(Math.random() * 5)],
+            delay: isRain ? Math.random() * 0.5 : Math.random() * 0.1,
+            duration: isRain ? 2 + Math.random() : 0.8 + Math.random() * 0.6,
         };
     });
 }
@@ -55,8 +58,22 @@ function ParticleShape({ shape, size, color }) {
     }
     if (shape === 'diamond') {
         return (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={color} style={{ transform: 'rotate(45deg)' }}>
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+            </svg>
+        );
+    }
+    if (shape === 'triangle') {
+        return (
             <svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
-                <path d="M12 2L2 12l10 10 10-10L12 2z" />
+                <path d="M12 2L2 22h20L12 2z" />
+            </svg>
+        );
+    }
+    if (shape === 'heart') {
+        return (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
             </svg>
         );
     }
@@ -74,31 +91,30 @@ function ParticleShape({ shape, size, color }) {
 }
 
 export default function ParticleExplosion({ isActive, onComplete }) {
-    const particles = useMemo(() => (isActive ? generateParticles(45) : []), [isActive]);
+    const particles = useMemo(() => (isActive ? generateParticles(80) : []), [isActive]);
 
     return (
         <AnimatePresence onExitComplete={onComplete}>
             {isActive && (
-                <motion.div
-                    className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center"
-                    initial={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.3, delay: 1.2 }}
-                >
+                <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center">
                     {particles.map((particle) => (
                         <motion.div
                             key={particle.id}
                             className="absolute"
+                            style={{
+                                top: particle.isRain ? 0 : '50%',
+                                left: particle.isRain ? '50%' : '50%'
+                            }}
                             initial={{
-                                x: 0,
-                                y: 0,
+                                x: particle.isRain ? particle.x : 0,
+                                y: particle.isRain ? -50 : 0,
                                 scale: 0,
                                 rotate: 0,
                                 opacity: 1,
                             }}
                             animate={{
-                                x: particle.x,
-                                y: particle.y,
+                                x: particle.isRain ? particle.x : particle.x,
+                                y: particle.isRain ? '110vh' : particle.y + 200, // add gravity to burst too
                                 scale: [0, 1.2, 0.8],
                                 rotate: particle.rotation,
                                 opacity: [1, 1, 0],
@@ -106,7 +122,7 @@ export default function ParticleExplosion({ isActive, onComplete }) {
                             transition={{
                                 duration: particle.duration,
                                 delay: particle.delay,
-                                ease: [0.23, 1, 0.32, 1], // custom ease-out
+                                ease: particle.isRain ? 'linear' : [0.23, 1, 0.32, 1],
                             }}
                         >
                             <ParticleShape
@@ -117,17 +133,19 @@ export default function ParticleExplosion({ isActive, onComplete }) {
                         </motion.div>
                     ))}
 
-                    {/* Central flash */}
+                    {/* Central ring shockwave */}
                     <motion.div
-                        className="absolute w-32 h-32 rounded-full"
-                        style={{
-                            background: 'radial-gradient(circle, rgba(255,255,255,0.6) 0%, rgba(34,211,238,0.3) 40%, transparent 70%)',
+                        className="absolute rounded-full border-4 border-white opacity-0"
+                        style={{ width: 10, height: 10 }}
+                        animate={{
+                            width: [10, 500],
+                            height: [10, 500],
+                            opacity: [0.8, 0],
+                            borderWidth: [4, 0],
                         }}
-                        initial={{ scale: 0, opacity: 1 }}
-                        animate={{ scale: [0, 3, 4], opacity: [1, 0.6, 0] }}
-                        transition={{ duration: 0.8, ease: 'easeOut' }}
+                        transition={{ duration: 0.6, ease: 'easeOut' }}
                     />
-                </motion.div>
+                </div>
             )}
         </AnimatePresence>
     );

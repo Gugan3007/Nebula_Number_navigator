@@ -1,11 +1,12 @@
 @import "tailwindcss";
 
 /* ══════════════════════════════════════════
-   NEBULA NUMBER NAVIGATOR — DESIGN SYSTEM
-   A space-themed math game for ASD learners
+   NEBULA NUMBER NAVIGATOR — DESIGN SYSTEM v3
+   AAA Polish: Aurora, Vignette, Particles,
+   Shimmer, Holographic Borders, Warp Effects
    ══════════════════════════════════════════ */
 
-/* ─── Custom Fonts ─── */
+/* ─── Custom Fonts & Theme ─── */
 @theme {
   --font-fredoka: 'Fredoka', system-ui, sans-serif;
   --color-nebula-deep: #0a0e1a;
@@ -20,7 +21,7 @@
   --color-glass-border: rgba(255, 255, 255, 0.15);
 }
 
-/* ─── Base Reset & Global Styles ─── */
+/* ─── Base Reset ─── */
 *,
 *::before,
 *::after {
@@ -29,7 +30,9 @@
   box-sizing: border-box;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -43,52 +46,483 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ─── Scrollbar Styling ─── */
+/* ─── Scrollbar ─── */
 ::-webkit-scrollbar {
   width: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.15);
   border-radius: 3px;
 }
 
-/* ─── Starfield Background Animation ─── */
+/* ══════════════════════════════════════════
+   ★ AURORA BOREALIS EFFECT ★
+   Animated gradient at the top of viewport
+   ══════════════════════════════════════════ */
+
+.aurora {
+  position: fixed;
+  top: -30%;
+  left: -10%;
+  right: -10%;
+  height: 60%;
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(34, 211, 238, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, rgba(232, 121, 249, 0.04) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 50%, rgba(163, 230, 53, 0.05) 0%, transparent 50%);
+  filter: blur(40px);
+  animation: aurora-drift 12s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes aurora-drift {
+
+  0%,
+  100% {
+    transform: translateX(0) translateY(0) rotate(0deg);
+    opacity: 0.6;
+  }
+
+  25% {
+    transform: translateX(3%) translateY(-2%) rotate(1deg);
+    opacity: 0.8;
+  }
+
+  50% {
+    transform: translateX(-2%) translateY(1%) rotate(-1deg);
+    opacity: 0.5;
+  }
+
+  75% {
+    transform: translateX(1%) translateY(-1%) rotate(0.5deg);
+    opacity: 0.9;
+  }
+}
+
+/* ══════════════════════════════════════════
+   ★ SCREEN VIGNETTE ★
+   Dark edges for cinematic depth
+   ══════════════════════════════════════════ */
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center,
+      transparent 50%,
+      rgba(0, 0, 0, 0.3) 80%,
+      rgba(0, 0, 0, 0.6) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ══════════════════════════════════════════
+   ★ FLOATING DUST PARTICLES ★
+   Tiny ambient particles that drift upward
+   ══════════════════════════════════════════ */
+
+.dust-particle {
+  position: fixed;
+  width: 2px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: dust-float linear infinite;
+  z-index: 3;
+}
+
+@keyframes dust-float {
+  0% {
+    transform: translateY(100vh) translateX(0);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 0.3;
+  }
+
+  90% {
+    opacity: 0.3;
+  }
+
+  100% {
+    transform: translateY(-10vh) translateX(30px);
+    opacity: 0;
+  }
+}
+
+/* ══════════════════════════════════════════
+   CORE ANIMATIONS
+   ══════════════════════════════════════════ */
+
 @keyframes twinkle {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── Star Rainfall — Visible falling streaks ── */
+.rain-streak {
+  position: absolute;
+  top: -120px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: rain-fall linear infinite;
+  will-change: transform;
+}
+
+@keyframes rain-fall {
+  0% {
+    transform: translateY(-15vh);
+    opacity: 0;
+  }
+
+  3% {
+    opacity: 1;
+  }
+
+  97% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(115vh);
+    opacity: 0;
+  }
+}
+
+/* ── Shooting Stars — Fixed diagonal streaks ── */
+.shooting-star {
+  position: absolute;
+  height: 2px;
+  background: linear-gradient(to right, transparent 0%, rgba(255, 255, 255, 0.05) 15%, rgba(255, 255, 255, 0.6) 70%, white 100%);
+  border-radius: 1px;
+  pointer-events: none;
+  opacity: 0;
+  animation: shoot linear infinite;
+  filter: drop-shadow(0 0 4px rgba(103, 232, 249, 0.7));
+}
+
+.shooting-star::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 10px 3px rgba(103, 232, 249, 0.9), 0 0 25px rgba(103, 232, 249, 0.4);
+}
+
+@keyframes shoot {
+  0% {
+    transform: translateX(0) translateY(0);
+    opacity: 0;
+  }
+
+  1% {
+    opacity: 0.8;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  15% {
+    transform: translateX(85vw) translateY(25vh);
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── Feature Stars (bright, pulsing halos) ── */
+.feature-star {
+  position: absolute;
+  border-radius: 50%;
+  animation: feature-pulse 3s ease-in-out infinite;
+}
+
+@keyframes feature-pulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 8px currentColor, 0 0 20px currentColor;
+    transform: scale(1);
+  }
+
+  50% {
+    box-shadow: 0 0 15px currentColor, 0 0 40px currentColor, 0 0 60px currentColor;
+    transform: scale(1.3);
+  }
+}
+
+/* ── Sci-Fi Grid Overlay ── */
+.grid-overlay {
+  position: fixed;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, transparent 0px, transparent 99px, rgba(34, 211, 238, 0.015) 100px),
+    repeating-linear-gradient(90deg, transparent 0px, transparent 99px, rgba(34, 211, 238, 0.015) 100px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── Holographic Scan Line ── */
+.scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(34, 211, 238, 0.12) 30%, rgba(34, 211, 238, 0.2) 50%, rgba(34, 211, 238, 0.12) 70%, transparent 100%);
+  animation: scan-sweep 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes scan-sweep {
+  0% {
+    top: -2px;
+    opacity: 0;
+  }
+
+  5% {
+    opacity: 1;
+  }
+
+  95% {
+    opacity: 1;
+  }
+
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+/* ── Screen Flash (correct answer) ── */
+.screen-flash {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.15) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 45;
+  animation: flash-out 0.6s ease-out forwards;
+}
+
+@keyframes flash-out {
+  0% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── Screen Shake ── */
+.screen-shake {
+  animation: shake-viewport 0.4s ease-out;
+}
+
+@keyframes shake-viewport {
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  15% {
+    transform: translateX(-4px) translateY(2px);
+  }
+
+  30% {
+    transform: translateX(4px) translateY(-2px);
+  }
+
+  45% {
+    transform: translateX(-3px) translateY(1px);
+  }
+
+  60% {
+    transform: translateX(3px);
+  }
+
+  75% {
+    transform: translateX(-1px);
+  }
+}
+
+/* ── Confetti Pieces ── */
+.confetti-piece {
+  position: fixed;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  animation: confetti-fall linear forwards;
+  pointer-events: none;
+  z-index: 55;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-20vh) rotate(0deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(110vh) rotate(720deg);
+    opacity: 0.3;
+  }
+}
+
+/* ── Orbiting Ring (title screen) ── */
+.orbit-ring {
+  position: absolute;
+  border: 1px solid rgba(34, 211, 238, 0.12);
+  border-radius: 50%;
+  animation: orbit-spin 8s linear infinite;
+}
+
+@keyframes orbit-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.orbit-dot {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  background: #22d3ee;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
+}
+
+/* ── Inner Rotating Glow (orbs) ── */
+.inner-rotate-glow {
+  animation: inner-rotate 3s linear infinite;
+}
+
+@keyframes inner-rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Selection Color ── */
+::selection {
+  background: rgba(34, 211, 238, 0.3);
+  color: white;
 }
 
 @keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-12px); }
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(34, 211, 238, 0.3); }
-  50% { box-shadow: 0 0 40px rgba(34, 211, 238, 0.6), 0 0 80px rgba(34, 211, 238, 0.2); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 15px rgba(34, 211, 238, 0.3);
+  }
+
+  50% {
+    box-shadow: 0 0 35px rgba(34, 211, 238, 0.5), 0 0 60px rgba(34, 211, 238, 0.15);
+  }
 }
 
-@keyframes rotate-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
 }
 
-@keyframes nebula-drift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+/* ── Nebula Cloud Breathing ── */
+.nebula-cloud {
+  animation: nebula-breathe 8s ease-in-out infinite;
+  transform: translate(-50%, -50%);
 }
 
-/* ─── Glass Panel Utility ─── */
+@keyframes nebula-breathe {
+
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.6;
+  }
+
+  50% {
+    transform: translate(-50%, -50%) scale(1.1);
+    opacity: 1;
+  }
+}
+
+/* ══════════════════════════════════════════
+   GLASS PANELS — Glassmorphism 2.0
+   ══════════════════════════════════════════ */
+
 .glass-panel {
   background: rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Shimmer sweep on glass panels */
+.glass-panel::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.04) 50%,
+      transparent 100%);
+  animation: shimmer 6s infinite;
+  pointer-events: none;
 }
 
 .glass-panel-strong {
@@ -97,28 +531,80 @@ body {
   -webkit-backdrop-filter: blur(30px);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 20px;
+  position: relative;
+  overflow: hidden;
 }
 
-/* ─── Neon Glow Effects ─── */
+.glass-panel-strong::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.06) 50%,
+      transparent 100%);
+  animation: shimmer 5s infinite;
+  pointer-events: none;
+}
+
+/* ── Holographic Animated Border ── */
+.holo-border {
+  border-radius: inherit;
+  filter: blur(4px);
+  animation: holo-spin 4s linear infinite;
+}
+
+@keyframes holo-spin {
+  0% {
+    background: conic-gradient(from 0deg, rgba(34, 211, 238, 0.35), rgba(232, 121, 249, 0.25), rgba(163, 230, 53, 0.25), rgba(251, 191, 36, 0.25), rgba(34, 211, 238, 0.35));
+  }
+
+  25% {
+    background: conic-gradient(from 90deg, rgba(34, 211, 238, 0.35), rgba(232, 121, 249, 0.25), rgba(163, 230, 53, 0.25), rgba(251, 191, 36, 0.25), rgba(34, 211, 238, 0.35));
+  }
+
+  50% {
+    background: conic-gradient(from 180deg, rgba(34, 211, 238, 0.35), rgba(232, 121, 249, 0.25), rgba(163, 230, 53, 0.25), rgba(251, 191, 36, 0.25), rgba(34, 211, 238, 0.35));
+  }
+
+  75% {
+    background: conic-gradient(from 270deg, rgba(34, 211, 238, 0.35), rgba(232, 121, 249, 0.25), rgba(163, 230, 53, 0.25), rgba(251, 191, 36, 0.25), rgba(34, 211, 238, 0.35));
+  }
+
+  100% {
+    background: conic-gradient(from 360deg, rgba(34, 211, 238, 0.35), rgba(232, 121, 249, 0.25), rgba(163, 230, 53, 0.25), rgba(251, 191, 36, 0.25), rgba(34, 211, 238, 0.35));
+  }
+}
+
+/* ══════════════════════════════════════════
+   ★ NEON GLOW EFFECTS ★
+   ══════════════════════════════════════════ */
+
 .glow-cyan {
-  box-shadow: 0 0 15px rgba(34, 211, 238, 0.4),
-              0 0 30px rgba(34, 211, 238, 0.15),
-              inset 0 0 15px rgba(34, 211, 238, 0.1);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35),
+    0 0 25px rgba(34, 211, 238, 0.12),
+    inset 0 0 12px rgba(34, 211, 238, 0.08);
 }
 
 .glow-magenta {
-  box-shadow: 0 0 15px rgba(232, 121, 249, 0.4),
-              0 0 30px rgba(232, 121, 249, 0.15),
-              inset 0 0 15px rgba(232, 121, 249, 0.1);
+  box-shadow: 0 0 12px rgba(232, 121, 249, 0.35),
+    0 0 25px rgba(232, 121, 249, 0.12),
+    inset 0 0 12px rgba(232, 121, 249, 0.08);
 }
 
 .glow-lime {
-  box-shadow: 0 0 15px rgba(163, 230, 53, 0.4),
-              0 0 30px rgba(163, 230, 53, 0.15),
-              inset 0 0 15px rgba(163, 230, 53, 0.1);
+  box-shadow: 0 0 12px rgba(163, 230, 53, 0.35),
+    0 0 25px rgba(163, 230, 53, 0.12),
+    inset 0 0 12px rgba(163, 230, 53, 0.08);
 }
 
-/* ─── Fuel Gauge ─── */
+/* ══════════════════════════════════════════
+   ★ FUEL GAUGE — Premium ★
+   ══════════════════════════════════════════ */
+
 .fuel-gauge-track {
   background: rgba(255, 255, 255, 0.08);
   border-radius: 20px;
@@ -140,41 +626,222 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.3) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.3) 50%,
+      transparent 100%);
   animation: shimmer 2s infinite;
 }
 
-@keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+/* ══════════════════════════════════════════
+   ★ CSS GRID GAME BOARD ★
+   ══════════════════════════════════════════ */
+
+.game-board {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  width: 100%;
+  height: 100%;
+  padding: 5rem 1.5rem 5.5rem;
+  align-items: center;
+  justify-items: center;
 }
 
-/* ─── Star Generation (CSS stars) ─── */
-.star {
+@media (min-width: 768px) {
+  .game-board {
+    grid-template-columns: 100px 1fr;
+    grid-template-rows: auto 1fr auto;
+    padding: 5rem 2rem 5.5rem;
+    gap: 1.5rem;
+  }
+
+  .game-board .companion-area {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: end;
+    justify-self: center;
+    padding-bottom: 6rem;
+  }
+
+  .game-board .ship-area {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .game-board .equation-area {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .game-board .orbs-area {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+@media (max-width: 767px) {
+  .game-board .companion-area {
+    position: fixed;
+    bottom: 5.5rem;
+    left: 0.5rem;
+    z-index: 35;
+  }
+}
+
+/* ══════════════════════════════════════════
+   ★ STAR POINT (CSS optimized) ★
+   ══════════════════════════════════════════ */
+
+.star-point {
+  will-change: opacity;
+}
+
+.warp-star {
+  will-change: height, background-color;
+}
+
+/* ══════════════════════════════════════════
+   ★ TITLE SCREEN GRADIENT TEXT ★
+   ══════════════════════════════════════════ */
+
+.title-gradient {
+  background: linear-gradient(135deg, #22d3ee, #e879f9, #a3e635);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  background-size: 200% 200%;
+  animation: gradient-shift 4s ease-in-out infinite;
+}
+
+@keyframes gradient-shift {
+
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* ══════════════════════════════════════════
+   ★ ORB PREMIUM EFFECTS ★
+   ══════════════════════════════════════════ */
+
+/* ── Orb Inner Light Rays ── */
+.orb-inner-light {
   position: absolute;
-  width: 2px;
-  height: 2px;
-  background: white;
+  inset: 0;
   border-radius: 50%;
-  animation: twinkle var(--twinkle-duration, 3s) ease-in-out infinite;
-  animation-delay: var(--twinkle-delay, 0s);
+  animation: rotate-light 8s linear infinite;
+  pointer-events: none;
 }
 
-/* ─── Drop Zone Highlight ─── */
-.drop-zone-active {
-  animation: pulse-glow 1.5s ease-in-out infinite;
+@keyframes rotate-light {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-/* ─── Accessibility: Reduced Motion ─── */
+/* ── Orb Ripple Effect ── */
+.orb-ripple {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0;
+  animation: ripple-out 0.6s ease-out;
+  pointer-events: none;
+}
+
+@keyframes ripple-out {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+    stroke-width: 2px;
+  }
+
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+    stroke-width: 0px;
+  }
+}
+
+/* ── 3D Depth Highlight ── */
+.orb-depth-highlight {
+  position: absolute;
+  top: 5%;
+  left: 10%;
+  width: 40%;
+  height: 25%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.7) 0%, transparent 70%);
+  border-radius: 50%;
+  transform: rotate(-45deg);
+  opacity: 0.6;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+
+/* ── Robot Speech Bubble ── */
+.speech-bubble {
+  position: absolute;
+  background: white;
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 6px 6px 0;
+  border-style: solid;
+  border-color: white transparent transparent transparent;
+}
+
+/* ══════════════════════════════════════════
+   ACCESSIBILITY: Reduced Motion
+   ══════════════════════════════════════════ */
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .holo-border,
+  .aurora {
+    animation: none;
+  }
+
+  .glass-panel::after,
+  .glass-panel-strong::after {
+    animation: none;
+  }
+
+  .dust-particle {
+    display: none;
   }
 }

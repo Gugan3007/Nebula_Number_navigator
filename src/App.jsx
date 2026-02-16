@@ -1,125 +1,66 @@
+/**
+ * Nebula Number Navigator — Main Game Controller (AAA Upgrade)
+ * 
+ * Architecture:
+ *   - State machine: TITLE → PLAYING → CELEBRATING/WRONG_FEEDBACK → LEVEL_COMPLETE → PROGRESS_MAP
+ *   - Mission rotation every 3 questions (FuelEngine → CrackCode → BalanceCargo)
+ *   - Combo system triggers Warp Speed stars
+ *   - Idle timer triggers hint wiggle on correct orb
+ *   - RoboCompanion emotional states mirroring game events
+ *   - Sound hooks wired to all interaction points
+ *   - CSS Grid layout for responsive game board
+ * 
+ * Hooks used:
+ *   useSound, useMouseParallax, useIdleTimer, useCombo
+ */
+
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import Starfield from './components/Starfield';
+// ─── Components ─── //
+import ParallaxStarfield from './components/Starfield';
 import Spaceship from './components/Spaceship';
 import EquationDisplay from './components/EquationDisplay';
 import NumberOrb, { orbContainerVariants, orbVariants } from './components/NumberOrb';
 import CockpitHUD from './components/CockpitHUD';
 import ParticleExplosion from './components/ParticleExplosion';
 import LevelComplete from './components/LevelComplete';
+import RoboCompanion from './components/RoboCompanion';
+import ProgressMap from './components/ProgressMap';
+import MissionBanner from './missions/MissionBanner';
+import InteractiveCursor from './components/InteractiveCursor';
+import WarpTransition from './components/WarpTransition';
 
-/**
- * ══════════════════════════════════════════════════
- * NEBULA NUMBER NAVIGATOR — Main Game Controller
- * ══════════════════════════════════════════════════
- * 
- * State Machine:
- * PLAYING → (correct answer) → CELEBRATING → (auto-advance) → PLAYING
- * PLAYING → (all correct) → LEVEL_COMPLETE → (user clicks) → PLAYING (next level)
- * PLAYING → (wrong answer) → WRONG_FEEDBACK → (auto-reset) → PLAYING
- * 
- * Math Generation:
- * - Level 1-2: Addition, numbers 1-9
- * - Level 3-4: Addition/Subtraction, numbers 1-15
- * - Level 5+: Mixed, numbers 1-20
- */
+// ─── Hooks ─── //
+import useSound from './hooks/useSound';
+import useMouseParallax from './hooks/useMouseParallax';
+import useIdleTimer from './hooks/useIdleTimer';
+import useCombo from './hooks/useCombo';
+
+// ─── Mission Engine ─── //
+import { getMissionType, generateQuestion, MISSION_TYPES } from './missions/MissionEngine';
 
 // ─── Constants ─── //
-const QUESTIONS_PER_LEVEL = 5;
-const CELEBRATION_DURATION = 1800; // ms
-const WRONG_FEEDBACK_DURATION = 800; // ms
-const ORB_COLORS = ['cyan', 'magenta', 'lime', 'amber', 'rose'];
-
-// ─── Helpers ─── //
-function randomInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function shuffleArray(arr) {
-  const shuffled = [...arr];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-}
-
-/**
- * Generates a math question based on the current level.
- * Returns { num1, num2, operator, answer, answerColor, choices }
- */
-function generateQuestion(level) {
-  let num1, num2, operator, answer;
-
-  if (level <= 2) {
-    // Simple addition
-    num1 = randomInt(1, 9);
-    num2 = randomInt(1, 9);
-    operator = '+';
-    answer = num1 + num2;
-  } else if (level <= 4) {
-    // Addition or subtraction
-    operator = Math.random() > 0.5 ? '+' : '-';
-    if (operator === '+') {
-      num1 = randomInt(1, 12);
-      num2 = randomInt(1, 12);
-      answer = num1 + num2;
-    } else {
-      num1 = randomInt(5, 15);
-      num2 = randomInt(1, num1 - 1); // Ensure positive result
-      answer = num1 - num2;
-    }
-  } else {
-    operator = Math.random() > 0.4 ? '+' : '-';
-    if (operator === '+') {
-      num1 = randomInt(1, 20);
-      num2 = randomInt(1, 20);
-      answer = num1 + num2;
-    } else {
-      num1 = randomInt(5, 20);
-      num2 = randomInt(1, num1 - 1);
-      answer = num1 - num2;
-    }
-  }
-
-  // Generate wrong answers that are close to the correct one
-  const wrongAnswers = new Set();
-  while (wrongAnswers.size < 2) {
-    const offset = randomInt(1, 3) * (Math.random() > 0.5 ? 1 : -1);
-    const wrong = answer + offset;
-    if (wrong > 0 && wrong !== answer && !wrongAnswers.has(wrong)) {
-      wrongAnswers.add(wrong);
-    }
-  }
-
-  // Assign the answer color (correct orb is color-coded to match the slot)
-  const answerColor = ORB_COLORS[Math.floor(Math.random() * 3)]; // cyan, magenta, or lime
-
-  // Create choices with the correct answer having the matching color
-  const wrongArr = [...wrongAnswers];
-  const remainingColors = ORB_COLORS.filter(c => c !== answerColor);
-  const shuffledRemainingColors = shuffleArray(remainingColors);
-
-  const choices = shuffleArray([
-    { value: answer, color: answerColor, isCorrect: true },
-    { value: wrongArr[0], color: shuffledRemainingColors[0], isCorrect: false },
-    { value: wrongArr[1], color: shuffledRemainingColors[1], isCorrect: false },
-  ]);
-
-  return { num1, num2, operator, answer, answerColor, choices };
-}
+const QUESTIONS_PER_LEVEL = 6; // Divisible by 3 → exactly 2 full mission rotations
+const CELEBRATION_DURATION = 1800;
+const WRONG_FEEDBACK_DURATION = 800;
+const MISSION_BANNER_DURATION = 1800;
 
 // ─── Game States ─── //
 const GAME_STATES = {
   TITLE: 'TITLE',
+  MISSION_INTRO: 'MISSION_INTRO',
   PLAYING: 'PLAYING',
   CELEBRATING: 'CELEBRATING',
   WRONG_FEEDBACK: 'WRONG_FEEDBACK',
   LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+  PROGRESS_MAP: 'PROGRESS_MAP',
 };
 
-// ─── Title Screen Component ─── //
+// ══════════════════════════════════════════
+//   TITLE SCREEN COMPONENT
+// ══════════════════════════════════════════
+
 function TitleScreen({ onStart }) {
   return (
     <motion.div
@@ -137,6 +78,16 @@ function TitleScreen({ onStart }) {
         }}
       />
 
+      {/* Version Badge */}
+      <motion.div
+        className="absolute top-4 right-4 glass-panel px-3 py-1.5 text-[10px] font-medium text-slate-400 tracking-wider"
+        initial={{ opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: 1.2 }}
+      >
+        v2.0 ✦ PREMIUM
+      </motion.div>
+
       {/* Logo / Title */}
       <motion.div
         className="text-center mb-8"
@@ -144,40 +95,56 @@ function TitleScreen({ onStart }) {
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.3 }}
       >
-        {/* Ship Icon */}
+        {/* Ship Icon with Orbit Rings */}
         <motion.div
-          className="mx-auto mb-6 w-24 h-24 rounded-full flex items-center justify-center"
-          style={{
-            background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.15), rgba(232, 121, 249, 0.1))',
-            border: '2px solid rgba(34, 211, 238, 0.3)',
-            boxShadow: '0 0 40px rgba(34, 211, 238, 0.2)',
-          }}
-          animate={{
-            boxShadow: [
-              '0 0 40px rgba(34, 211, 238, 0.2)',
-              '0 0 60px rgba(34, 211, 238, 0.4)',
-              '0 0 40px rgba(34, 211, 238, 0.2)',
-            ],
-            y: [0, -6, 0],
-          }}
-          transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+          className="mx-auto mb-6 relative"
+          style={{ width: 140, height: 140 }}
         >
-          <svg width="48" height="48" viewBox="0 0 120 140" fill="none" className="rotate-0">
-            <path d="M60 5 L85 50 L90 85 L80 95 L40 95 L30 85 L35 50 Z" fill="url(#tb)" stroke="rgba(255,255,255,0.3)" strokeWidth="1" />
-            <path d="M35 55 L10 90 L15 95 L35 80 Z" fill="#64748b" />
-            <path d="M85 55 L110 90 L105 95 L85 80 Z" fill="#64748b" />
-            <ellipse cx="60" cy="35" rx="12" ry="15" fill="#22d3ee" opacity="0.7" />
-            <defs>
-              <linearGradient id="tb" x1="60" y1="0" x2="60" y2="100" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#e2e8f0" />
-                <stop offset="100%" stopColor="#475569" />
-              </linearGradient>
-            </defs>
-          </svg>
+          {/* Orbit Ring 1 */}
+          <div className="orbit-ring" style={{ inset: 0 }}>
+            <div className="orbit-dot" />
+          </div>
+          {/* Orbit Ring 2 (reverse, smaller) */}
+          <div className="orbit-ring" style={{ inset: 15, animationDirection: 'reverse', animationDuration: '12s', borderColor: 'rgba(232, 121, 249, 0.12)' }}>
+            <div className="orbit-dot" style={{ background: '#e879f9', boxShadow: '0 0 8px rgba(232, 121, 249, 0.8)' }} />
+          </div>
+
+          {/* Ship Container */}
+          <motion.div
+            className="absolute rounded-full flex items-center justify-center"
+            style={{
+              inset: 30,
+              background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.15), rgba(232, 121, 249, 0.1))',
+              border: '2px solid rgba(34, 211, 238, 0.3)',
+              boxShadow: '0 0 40px rgba(34, 211, 238, 0.2)',
+            }}
+            animate={{
+              boxShadow: [
+                '0 0 40px rgba(34, 211, 238, 0.2)',
+                '0 0 60px rgba(34, 211, 238, 0.4)',
+                '0 0 40px rgba(34, 211, 238, 0.2)',
+              ],
+              y: [0, -6, 0],
+            }}
+            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <svg width="42" height="42" viewBox="0 0 120 140" fill="none">
+              <path d="M60 5 L85 50 L90 85 L80 95 L40 95 L30 85 L35 50 Z" fill="url(#tb)" stroke="rgba(255,255,255,0.3)" strokeWidth="1" />
+              <path d="M35 55 L10 90 L15 95 L35 80 Z" fill="#64748b" />
+              <path d="M85 55 L110 90 L105 95 L85 80 Z" fill="#64748b" />
+              <ellipse cx="60" cy="35" rx="12" ry="15" fill="#22d3ee" opacity="0.7" />
+              <defs>
+                <linearGradient id="tb" x1="60" y1="0" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#e2e8f0" />
+                  <stop offset="100%" stopColor="#475569" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </motion.div>
         </motion.div>
 
         <h1 className="text-4xl md:text-6xl font-bold mb-3 leading-tight">
-          <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-lime-400 bg-clip-text text-transparent">
+          <span className="title-gradient">
             Nebula Number
           </span>
           <br />
@@ -188,25 +155,74 @@ function TitleScreen({ onStart }) {
         </p>
       </motion.div>
 
-      {/* Start Button */}
+      {/* Mission Types Preview */}
+      <motion.div
+        className="flex gap-3 mb-6"
+        initial={{ y: 30, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.5 }}
+      >
+        {[
+          { icon: '⚡', label: 'Equations', color: '#22d3ee' },
+          { icon: '🔐', label: 'Sequences', color: '#e879f9' },
+          { icon: '⚖️', label: 'Compare', color: '#a3e635' },
+        ].map((mission, i) => (
+          <motion.div
+            key={mission.label}
+            className="glass-panel px-3 py-2 flex flex-col items-center gap-1"
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.6 + i * 0.1, type: 'spring' }}
+          >
+            <span className="text-lg">{mission.icon}</span>
+            <span className="text-[10px] font-medium" style={{ color: mission.color }}>
+              {mission.label}
+            </span>
+          </motion.div>
+        ))}
+      </motion.div>
+
+      {/* Start Button — Pulsing Glow */}
       <motion.button
         className="px-8 py-4 rounded-2xl font-bold text-lg text-white cursor-pointer
-                   flex items-center gap-3"
+                   flex items-center gap-3 relative overflow-hidden"
         style={{
           background: 'linear-gradient(135deg, #22d3ee, #0891b2)',
           boxShadow: '0 0 30px rgba(34, 211, 238, 0.3), 0 4px 15px rgba(0,0,0,0.3)',
         }}
         initial={{ y: 40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.6 }}
+        animate={{
+          y: 0,
+          opacity: 1,
+          boxShadow: [
+            '0 0 30px rgba(34, 211, 238, 0.3), 0 4px 15px rgba(0,0,0,0.3)',
+            '0 0 50px rgba(34, 211, 238, 0.6), 0 4px 20px rgba(0,0,0,0.4)',
+            '0 0 30px rgba(34, 211, 238, 0.3), 0 4px 15px rgba(0,0,0,0.3)',
+          ],
+        }}
+        transition={{
+          y: { type: 'spring', stiffness: 200, damping: 20, delay: 0.7 },
+          opacity: { delay: 0.7 },
+          boxShadow: { delay: 1.5, duration: 2, repeat: Infinity, ease: 'easeInOut' },
+        }}
         whileHover={{
           scale: 1.05,
-          boxShadow: '0 0 50px rgba(34, 211, 238, 0.5), 0 4px 20px rgba(0,0,0,0.4)',
+          boxShadow: '0 0 60px rgba(34, 211, 238, 0.6), 0 4px 25px rgba(0,0,0,0.4)',
         }}
         whileTap={{ scale: 0.95 }}
         onClick={onStart}
         id="start-game-btn"
       >
+        {/* Button shimmer sweep */}
+        <motion.div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent)',
+            transform: 'translateX(-100%)',
+          }}
+          animate={{ transform: ['translateX(-100%)', 'translateX(200%)'] }}
+          transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
+        />
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
           <path d="M8 5v14l11-7z" />
         </svg>
@@ -215,77 +231,172 @@ function TitleScreen({ onStart }) {
 
       {/* Instructions */}
       <motion.div
-        className="mt-8 glass-panel px-6 py-4 max-w-sm text-center"
+        className="mt-6 glass-panel px-6 py-4 max-w-sm text-center"
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.8 }}
+        transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.9 }}
       >
         <p className="text-sm text-slate-400">
           <span className="text-cyan-400 font-semibold">How to play:</span> Drag the correct
           number orb to the answer slot to fuel your ship!
         </p>
       </motion.div>
+
+      {/* Robo greeting on title */}
+      <motion.div
+        className="fixed bottom-6 left-6"
+        initial={{ x: -100, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        transition={{ delay: 1, type: 'spring', stiffness: 150 }}
+      >
+        <RoboCompanion emotion="idle" />
+      </motion.div>
     </motion.div>
   );
 }
 
-// ─── Main App ─── //
+// ══════════════════════════════════════════
+//   MAIN APP COMPONENT
+// ══════════════════════════════════════════
+
 export default function App() {
+  // ─── Hooks ─── //
+  const { play } = useSound();
+  const { mouseX, mouseY } = useMouseParallax();
+  const { combo, isWarpSpeed, registerCorrect, registerWrong, reset: resetCombo } = useCombo();
+
+  // ─── Core Game State ─── //
   const [gameState, setGameState] = useState(GAME_STATES.TITLE);
   const [level, setLevel] = useState(1);
   const [score, setScore] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [question, setQuestion] = useState(() => generateQuestion(1));
+  const [questionIndex, setQuestionIndex] = useState(0); // Tracks within-level question count
+
+  // ─── Mission State ─── //
+  const currentMissionType = useMemo(() => getMissionType(questionIndex), [questionIndex]);
+  const [question, setQuestion] = useState(() => generateQuestion(currentMissionType, 1));
+  const [prevMissionType, setPrevMissionType] = useState(currentMissionType);
+
+  // ─── Animation State ─── //
   const [isAnswered, setIsAnswered] = useState(false);
   const [isBoosting, setIsBoosting] = useState(false);
   const [showParticles, setShowParticles] = useState(false);
   const [wrongOrbIndex, setWrongOrbIndex] = useState(null);
+  const [showMissionBanner, setShowMissionBanner] = useState(false);
+  const [showFlash, setShowFlash] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
 
+  // ─── Companion State ─── //
+  const [roboEmotion, setRoboEmotion] = useState('idle');
+  const [roboMessage, setRoboMessage] = useState(null);
+  const [showWarp, setShowWarp] = useState(false);
+
+  // ─── Refs ─── //
   const gameAreaRef = useRef(null);
-  const dropZoneRef = useRef(null);
+  const celebrationTimerRef = useRef(null);
+  const wrongTimerRef = useRef(null);
 
-  // Generate a new question
-  const nextQuestion = useCallback(() => {
-    setQuestion(generateQuestion(level));
-    setIsAnswered(false);
-    setIsBoosting(false);
-    setWrongOrbIndex(null);
-    setGameState(GAME_STATES.PLAYING);
-  }, [level]);
-
-  // Start the game from title screen
-  const startGame = useCallback(() => {
-    setGameState(GAME_STATES.PLAYING);
+  // ─── Idle Timer (only active during PLAYING) ─── //
+  // ─── Helper: Show temporary message ─── //
+  const showRoboMessage = useCallback((msg, duration = 2500) => {
+    setRoboMessage(msg);
+    setTimeout(() => setRoboMessage(null), duration);
   }, []);
 
-  // Handle next level
-  const handleNextLevel = useCallback(() => {
-    setLevel(prev => prev + 1);
-    setProgress(0);
-    setQuestion(generateQuestion(level + 1));
+  const { isIdle, forceReset: resetIdleTimer } = useIdleTimer(
+    10000,
+    gameState === GAME_STATES.PLAYING
+  );
+
+  useEffect(() => {
+    if (isIdle && gameState === GAME_STATES.PLAYING) {
+      setRoboEmotion('sleeping');
+      showRoboMessage("Zzz... systems in standby... 😴");
+      play('hint');
+    }
+  }, [isIdle, gameState, play, showRoboMessage]);
+
+  // ─── Handle drag start (for companion) ─── //
+  const handleDragStart = useCallback(() => {
+    if (gameState === GAME_STATES.PLAYING) {
+      setRoboEmotion('excited');
+      showRoboMessage("Calculating trajectory... 📐");
+      play('whoosh');
+    }
+  }, [gameState, play, showRoboMessage]);
+
+  // Wake up robot when dragging starts
+  useEffect(() => {
+    if (!isIdle && gameState === GAME_STATES.PLAYING) {
+      setRoboEmotion('idle');
+    }
+  }, [isIdle, gameState]);
+
+  // ─── Generate Next Question ─── //
+  const nextQuestion = useCallback((newLevel, newQuestionIndex) => {
+    const mType = getMissionType(newQuestionIndex);
+    const q = generateQuestion(mType, newLevel);
+    setQuestion(q);
     setIsAnswered(false);
     setIsBoosting(false);
     setShowParticles(false);
     setWrongOrbIndex(null);
-    setGameState(GAME_STATES.PLAYING);
-  }, [level]);
+    resetIdleTimer();
 
-  /**
-   * Core drag-end handler.
-   * Checks if the orb was dropped near the answer zone.
-   * Uses bounding rect collision detection.
-   */
+    // Check if mission type changed → show banner
+    if (mType !== getMissionType(newQuestionIndex - 1) && newQuestionIndex > 0) {
+      setPrevMissionType(mType);
+      setShowMissionBanner(true);
+      setGameState(GAME_STATES.MISSION_INTRO);
+      play('whoosh');
+      setTimeout(() => {
+        setShowMissionBanner(false);
+        setGameState(GAME_STATES.PLAYING);
+        setRoboEmotion('idle');
+      }, MISSION_BANNER_DURATION);
+    } else {
+      setGameState(GAME_STATES.PLAYING);
+      setRoboEmotion('idle');
+    }
+  }, [play, resetIdleTimer]);
+
+  // ─── Start Game ─── //
+  const handleStart = useCallback(() => {
+    play('click');
+    setLevel(1);
+    setScore(0);
+    setProgress(0);
+    setQuestionIndex(0);
+    resetCombo();
+
+    // Show first mission banner
+    const firstMission = getMissionType(0);
+    setPrevMissionType(firstMission);
+    setShowMissionBanner(true);
+    setGameState(GAME_STATES.MISSION_INTRO);
+    setRoboEmotion('excited');
+
+    const q = generateQuestion(firstMission, 1);
+    setQuestion(q);
+    setIsAnswered(false);
+
+    setTimeout(() => {
+      setShowMissionBanner(false);
+      setGameState(GAME_STATES.PLAYING);
+      setRoboEmotion('idle');
+    }, MISSION_BANNER_DURATION);
+  }, [play, resetCombo]);
+
+  // ─── Handle Answer Drop ─── //
   const handleDragEnd = useCallback((event, info, value) => {
     if (gameState !== GAME_STATES.PLAYING) return;
 
-    // Get the drop zone element
     const dropZone = document.getElementById('answer-drop-zone');
     if (!dropZone) return;
 
     const dropRect = dropZone.getBoundingClientRect();
     const { point } = info;
 
-    // Collision detection: check if drag point is within the drop zone
     const isInDropZone =
       point.x >= dropRect.left - 30 &&
       point.x <= dropRect.right + 30 &&
@@ -294,171 +405,283 @@ export default function App() {
 
     if (!isInDropZone) return;
 
-    if (value === question.answer) {
-      // ✅ Correct answer!
+    // ── Compare values (supports both numbers and strings like '<') ── //
+    const isCorrect = String(value) === String(question.answer);
+
+    if (isCorrect) {
+      // ✅ CORRECT ANSWER
+      play('success');
+      registerCorrect();
       setIsAnswered(true);
       setIsBoosting(true);
       setShowParticles(true);
-      setScore(prev => prev + (level * 10));
+      setRoboEmotion('cheering');
+      setScore((prev) => prev + level * 10);
+      setScore((prev) => prev + level * 10);
       setGameState(GAME_STATES.CELEBRATING);
+      showRoboMessage(combo > 1 ? `Combo x${combo}! Epic! 🔥` : "Target neutralized! 🎯");
 
-      const newProgress = progress + 1;
-      setProgress(newProgress);
+      // Screen flash
+      setShowFlash(true);
+      setTimeout(() => setShowFlash(false), 600);
 
-      // Check if level is complete
-      if (newProgress >= QUESTIONS_PER_LEVEL) {
-        setTimeout(() => {
-          setShowParticles(false);
-          setIsBoosting(false);
-          setGameState(GAME_STATES.LEVEL_COMPLETE);
-        }, CELEBRATION_DURATION);
-      } else {
-        // Auto-advance to next question
-        setTimeout(() => {
-          setShowParticles(false);
-          nextQuestion();
-        }, CELEBRATION_DURATION);
+      // Check for combo sound
+      if (combo + 1 >= 2) {
+        setTimeout(() => play('combo'), 300);
       }
-    } else {
-      // ❌ Wrong answer — gentle shake, no harsh feedback
-      const orbIndex = question.choices.findIndex(c => c.value === value);
-      setWrongOrbIndex(orbIndex);
-      setGameState(GAME_STATES.WRONG_FEEDBACK);
 
-      setTimeout(() => {
+      celebrationTimerRef.current = setTimeout(() => {
+        setShowParticles(false);
+        setIsBoosting(false);
+
+        const newProgress = progress + 1;
+        setProgress(newProgress);
+
+        if (newProgress >= QUESTIONS_PER_LEVEL) {
+          // Level complete!
+          play('levelUp');
+          setGameState(GAME_STATES.LEVEL_COMPLETE);
+          // Level complete!
+          play('levelUp');
+          setGameState(GAME_STATES.LEVEL_COMPLETE);
+          setRoboEmotion('cheering');
+          showRoboMessage("Sector cleared! Warping out! 🌌");
+        } else {
+          const newIdx = questionIndex + 1;
+          setQuestionIndex(newIdx);
+          nextQuestion(level, newIdx);
+        }
+      }, CELEBRATION_DURATION);
+    } else {
+      // ❌ WRONG ANSWER — gentle feedback
+      play('error');
+      registerWrong();
+      const orbIdx = question.choices.findIndex((c) => String(c.value) === String(value));
+      setWrongOrbIndex(orbIdx);
+      setGameState(GAME_STATES.WRONG_FEEDBACK);
+      setGameState(GAME_STATES.WRONG_FEEDBACK);
+      setRoboEmotion('confused');
+      showRoboMessage("Hull breach risk! Try again! ⚠️");
+
+      // Screen shake
+      setIsShaking(true);
+      setTimeout(() => setIsShaking(false), 400);
+
+      wrongTimerRef.current = setTimeout(() => {
         setWrongOrbIndex(null);
         setGameState(GAME_STATES.PLAYING);
+        setRoboEmotion('idle');
       }, WRONG_FEEDBACK_DURATION);
     }
-  }, [gameState, question, level, progress, nextQuestion]);
+  }, [gameState, question, level, progress, questionIndex, combo, play, registerCorrect, registerWrong, nextQuestion]);
+
+  // ─── Handle Next Level ─── //
+  const handleNextLevel = useCallback(() => {
+    play('warp');
+    setShowWarp(true);
+    setTimeout(() => {
+      setGameState(GAME_STATES.PROGRESS_MAP);
+      setShowWarp(false);
+    }, 1500);
+  }, [play]);
+
+  // ─── Handle Progress Map Continue ─── //
+  const handleContinueFromMap = useCallback(() => {
+    play('click');
+    const newLevel = level + 1;
+    setLevel(newLevel);
+    setProgress(0);
+    setQuestionIndex(0);
+    resetCombo();
+    nextQuestion(newLevel, 0);
+  }, [level, play, resetCombo, nextQuestion]);
+
+  // ─── Cleanup timers ─── //
+  useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+    };
+  }, []);
+
+  // ─── Determine which orb to hint ─── //
+  const hintedOrbIndex = useMemo(() => {
+    if (!isIdle || gameState !== GAME_STATES.PLAYING) return -1;
+    return question.choices.findIndex((c) => c.isCorrect);
+  }, [isIdle, gameState, question]);
+
+  // Set robo to sleeping when idle
+  useEffect(() => {
+    if (isIdle && gameState === GAME_STATES.PLAYING) {
+      setRoboEmotion('sleeping');
+      play('hint');
+    }
+  }, [isIdle, gameState, play]);
+
+  // ─── Render ─── //
+  const isGameActive = gameState !== GAME_STATES.TITLE;
+
+  // ─── Floating dust particles (generated once) ─── //
+  const dustParticles = useMemo(() =>
+    Array.from({ length: 12 }, (_, i) => ({
+      left: `${Math.random() * 100}%`,
+      animationDuration: `${Math.random() * 12 + 10}s`,
+      animationDelay: `${Math.random() * 10}s`,
+      opacity: Math.random() * 0.15 + 0.05,
+      width: Math.random() * 2 + 1,
+    })), []);
 
   return (
-    <div
-      ref={gameAreaRef}
-      className="relative w-full h-full overflow-hidden select-none"
-      style={{
-        background: 'linear-gradient(180deg, #0a0e1a 0%, #111827 50%, #0f172a 100%)',
-      }}
-    >
-      {/* ─── Background Layer ─── */}
-      <Starfield />
+    <div className={`w-full h-full relative overflow-hidden ${isShaking ? 'screen-shake' : ''}`}>
+      <InteractiveCursor />
+      <WarpTransition isActive={showWarp} />
 
-      {/* ─── Title Screen ─── */}
+      {/* ── Aurora Borealis Effect ── */}
+      <div className="aurora" />
+
+      {/* ── Parallax Starfield ── */}
+      <ParallaxStarfield
+        mouseX={mouseX}
+        mouseY={mouseY}
+        isWarpSpeed={isWarpSpeed}
+      />
+
+      {/* ── Floating Dust Particles ── */}
+      {dustParticles.map((p, i) => (
+        <div
+          key={`dust-${i}`}
+          className="dust-particle"
+          style={{
+            left: p.left,
+            animationDuration: p.animationDuration,
+            animationDelay: p.animationDelay,
+            opacity: p.opacity,
+            width: p.width,
+            height: p.width,
+          }}
+        />
+      ))}
+
+      {/* ── Cinematic Vignette ── */}
+      <div className="vignette" />
+
+      {/* ── Screen Flash (correct answer) ── */}
+      {showFlash && <div className="screen-flash" key={Date.now()} />}
+
+      {/* ── Title Screen ── */}
       <AnimatePresence>
         {gameState === GAME_STATES.TITLE && (
-          <TitleScreen onStart={startGame} />
+          <TitleScreen onStart={handleStart} />
         )}
       </AnimatePresence>
 
-      {/* ─── Game Content ─── */}
+      {/* ── Mission Banner ── */}
+      <MissionBanner
+        missionType={prevMissionType}
+        isVisible={showMissionBanner}
+      />
+
+      {/* ── Game Board (CSS Grid Layout) ── */}
       <AnimatePresence>
-        {gameState !== GAME_STATES.TITLE && (
+        {isGameActive && gameState !== GAME_STATES.TITLE && (
           <motion.div
-            className="relative z-10 w-full h-full flex flex-col items-center justify-center gap-6 md:gap-8 px-4"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
+            className="game-board"
+            ref={gameAreaRef}
+            onPointerDown={handleDragStart}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: gameState === GAME_STATES.MISSION_INTRO ? 0.3 : 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.5 }}
           >
-            {/* ─── HUD ─── */}
-            <CockpitHUD
-              score={score}
-              level={level}
-              progress={progress}
-              totalQuestions={QUESTIONS_PER_LEVEL}
-            />
+            {/* ── Companion Area ── */}
+            <div className="companion-area">
+              <RoboCompanion emotion={roboEmotion} message={roboMessage} />
+            </div>
 
-            {/* ─── Spaceship ─── */}
-            <motion.div
-              className="mb-2"
-              initial={{ y: -100, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{
-                type: 'spring',
-                stiffness: 150,
-                damping: 20,
-                delay: 0.1,
-              }}
-            >
+            {/* ── Ship Area ── */}
+            <div className="ship-area flex justify-center">
               <Spaceship isBoosting={isBoosting} />
-            </motion.div>
+            </div>
 
-            {/* ─── Equation ─── */}
-            <EquationDisplay
-              num1={question.num1}
-              num2={question.num2}
-              operator={question.operator}
-              answer={question.answer}
-              answerColor={question.answerColor}
-              isAnswered={isAnswered}
-            />
-
-            {/* ─── Number Orbs ─── */}
-            <AnimatePresence mode="wait">
-              {!isAnswered && (
+            {/* ── Equation Area ── */}
+            <div className="equation-area w-full flex justify-center">
+              <AnimatePresence mode="wait">
                 <motion.div
-                  key={`orbs-${question.num1}-${question.num2}-${question.operator}`}
-                  className="flex items-center justify-center gap-5 md:gap-8 mt-4"
+                  key={`${currentMissionType}-${questionIndex}`}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+                >
+                  <EquationDisplay
+                    question={question}
+                    isAnswered={isAnswered}
+                  />
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* ── Orbs Area ── */}
+            <div className="orbs-area w-full flex justify-center">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`orbs-${questionIndex}`}
+                  className="flex gap-4 md:gap-6 justify-center"
                   variants={orbContainerVariants}
                   initial="hidden"
                   animate="visible"
                   exit="exit"
                 >
-                  {question.choices.map((choice, index) => (
+                  {question.choices.map((choice, i) => (
                     <NumberOrb
-                      key={`${choice.value}-${index}`}
+                      key={`${choice.value}-${i}`}
                       number={choice.value}
                       color={choice.color}
                       isCorrect={choice.isCorrect}
-                      isWrong={wrongOrbIndex === index}
                       onDragEnd={handleDragEnd}
+                      isWrong={wrongOrbIndex === i}
+                      isHinted={hintedOrbIndex === i}
                       dragConstraints={gameAreaRef}
-                      index={index}
+                      index={i}
+                      isOperatorMode={question.isOperatorMode}
                     />
                   ))}
                 </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* ─── "Correct!" flash text ─── */}
-            <AnimatePresence>
-              {gameState === GAME_STATES.CELEBRATING && (
-                <motion.div
-                  className="absolute top-1/3 left-1/2 -translate-x-1/2 text-center"
-                  initial={{ scale: 0, opacity: 0, y: 20 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ scale: 0.5, opacity: 0, y: -20 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 15 }}
-                >
-                  <p
-                    className="text-5xl md:text-7xl font-bold drop-shadow-2xl"
-                    style={{
-                      background: 'linear-gradient(135deg, #22d3ee, #a3e635)',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                      filter: 'drop-shadow(0 0 20px rgba(34, 211, 238, 0.5))',
-                    }}
-                  >
-                    Correct!
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+              </AnimatePresence>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ─── Particle Explosion ─── */}
-      <ParticleExplosion
-        isActive={showParticles}
-        onComplete={() => setShowParticles(false)}
-      />
+      {/* ── HUD ── */}
+      {isGameActive && gameState !== GAME_STATES.TITLE && (
+        <CockpitHUD
+          score={score}
+          level={level}
+          progress={progress}
+          totalQuestions={QUESTIONS_PER_LEVEL}
+          combo={combo}
+          isWarpSpeed={isWarpSpeed}
+          missionType={currentMissionType}
+        />
+      )}
 
-      {/* ─── Level Complete Overlay ─── */}
+      {/* ── Particle Explosion ── */}
+      <ParticleExplosion isActive={showParticles} />
+
+      {/* ── Level Complete Overlay ── */}
       <LevelComplete
         isVisible={gameState === GAME_STATES.LEVEL_COMPLETE}
         score={score}
         level={level}
         onNextLevel={handleNextLevel}
+      />
+
+      {/* ── Progress Map ── */}
+      <ProgressMap
+        isVisible={gameState === GAME_STATES.PROGRESS_MAP}
+        currentLevel={level}
+        onContinue={handleContinueFromMap}
       />
     </div>
   );

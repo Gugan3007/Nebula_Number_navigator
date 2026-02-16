@@ -1,23 +1,15 @@
-import { motion } from 'framer-motion';
-
 /**
- * NumberOrb Component
- * A draggable "Energy Orb" containing a number answer.
+ * NumberOrb Component — Fixed & Polished
  * 
- * Framer Motion Features Used:
- * - `drag`: Enables full 2D drag gesture
- * - `dragConstraints`: Limits drag area (parent ref)
- * - `dragElastic`: Provides a rubber-band feel when dragging beyond limits
- * - `dragSnapToOrigin`: Snaps back to original position on release
- * - `whileHover` / `whileTap`: Interactive micro-states
- * - `layout`: Smooth layout transitions when elements reorder
- * 
- * ASD Considerations:
- * - Color coding matches the equation slot color for visual connection
- * - Large touch targets (min 64px)
- * - Gentle animations, no abrupt movements
- * - Clear visual feedback on interaction
+ * Fixes:
+ *   - Removed magnetic hover (was fighting with drag causing shaking)
+ *   - Smoother drag with increased dragElastic
+ *   - Reduced shake intensity for wrong answers
+ *   - Cleaner hover/tap states
+ *   - Idle hint is a gentle glow pulse (no scale jitter)
  */
+
+import { motion } from 'framer-motion';
 
 const ORB_COLORS = {
     cyan: {
@@ -25,39 +17,34 @@ const ORB_COLORS = {
         border: '#22d3ee',
         text: '#22d3ee',
         glow: 'rgba(34, 211, 238, 0.4)',
-        particle: '#22d3ee',
     },
     magenta: {
         bg: 'linear-gradient(135deg, rgba(232, 121, 249, 0.25), rgba(232, 121, 249, 0.08))',
         border: '#e879f9',
         text: '#e879f9',
         glow: 'rgba(232, 121, 249, 0.4)',
-        particle: '#e879f9',
     },
     lime: {
         bg: 'linear-gradient(135deg, rgba(163, 230, 53, 0.25), rgba(163, 230, 53, 0.08))',
         border: '#a3e635',
         text: '#a3e635',
         glow: 'rgba(163, 230, 53, 0.4)',
-        particle: '#a3e635',
     },
     amber: {
         bg: 'linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(251, 191, 36, 0.08))',
         border: '#fbbf24',
         text: '#fbbf24',
         glow: 'rgba(251, 191, 36, 0.4)',
-        particle: '#fbbf24',
     },
     rose: {
         bg: 'linear-gradient(135deg, rgba(251, 113, 133, 0.25), rgba(251, 113, 133, 0.08))',
         border: '#fb7185',
         text: '#fb7185',
         glow: 'rgba(251, 113, 133, 0.4)',
-        particle: '#fb7185',
     },
 };
 
-// Stagger variant for the orbs container  
+// Stagger variant for orbs container
 export const orbContainerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -76,39 +63,37 @@ export const orbContainerVariants = {
     },
 };
 
-// Individual orb entrance variant — springs in from below with rotation
+// Individual orb entrance
 export const orbVariants = {
     hidden: {
-        y: 80,
+        y: 60,
         opacity: 0,
-        scale: 0.5,
-        rotate: -15,
+        scale: 0.6,
     },
     visible: {
         y: 0,
         opacity: 1,
         scale: 1,
-        rotate: 0,
         transition: {
             type: 'spring',
-            stiffness: 260,
-            damping: 20,
+            stiffness: 200,
+            damping: 22,
         },
     },
     exit: {
-        y: 60,
+        y: 40,
         opacity: 0,
-        scale: 0.5,
-        transition: { duration: 0.3 },
+        scale: 0.6,
+        transition: { duration: 0.25 },
     },
 };
 
-// Shake animation for wrong answers — gentle elastic wobble
+// Gentle shake for wrong answers (reduced intensity)
 const shakeVariants = {
     shake: {
-        x: [0, -12, 12, -8, 8, -4, 4, 0],
+        x: [0, -8, 8, -5, 5, -2, 0],
         transition: {
-            duration: 0.6,
+            duration: 0.5,
             ease: 'easeOut',
         },
     },
@@ -120,81 +105,113 @@ export default function NumberOrb({
     isCorrect,
     onDragEnd,
     isWrong,
+    isHinted,
     dragConstraints,
     index,
+    isOperatorMode = false,
 }) {
     const orbColor = ORB_COLORS[color] || ORB_COLORS.cyan;
 
     return (
         <motion.div
-            className="relative cursor-grab active:cursor-grabbing"
+            className="relative"
             variants={orbVariants}
             layout
         >
-            {/* Outer glow ring */}
+            {/* Outer glow ring — gentle pulse */}
             <motion.div
-                className="absolute -inset-3 rounded-full opacity-50"
+                className="absolute -inset-3 rounded-full pointer-events-none"
                 style={{
                     background: `radial-gradient(circle, ${orbColor.glow} 0%, transparent 70%)`,
                 }}
                 animate={{
-                    scale: [1, 1.15, 1],
-                    opacity: [0.3, 0.5, 0.3],
+                    opacity: isHinted ? [0.3, 0.7, 0.3] : [0.2, 0.35, 0.2],
                 }}
                 transition={{
-                    duration: 2,
+                    duration: isHinted ? 1.2 : 2.5,
                     repeat: Infinity,
                     ease: 'easeInOut',
                     delay: index * 0.3,
                 }}
             />
 
+            {/* Hint ring — only when idle hinted */}
+            {isHinted && (
+                <motion.div
+                    className="absolute -inset-1 rounded-full pointer-events-none"
+                    style={{
+                        border: `2px solid ${orbColor.border}`,
+                        opacity: 0.6,
+                    }}
+                    animate={{
+                        scale: [1, 1.15, 1],
+                        opacity: [0.3, 0.6, 0.3],
+                    }}
+                    transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+                />
+            )}
+
             {/* Draggable orb */}
             <motion.div
                 className="relative w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center
-                    backdrop-blur-xl select-none touch-none"
+          backdrop-blur-xl select-none touch-none cursor-grab active:cursor-grabbing overflow-hidden"
                 style={{
                     background: orbColor.bg,
                     border: `2px solid ${orbColor.border}`,
-                    boxShadow: `0 0 20px ${orbColor.glow}, inset 0 0 15px ${orbColor.glow}`,
+                    boxShadow: `0 0 18px ${orbColor.glow}, inset 0 0 12px ${orbColor.glow}`,
                 }}
                 drag
                 dragConstraints={dragConstraints}
-                dragElastic={0.15}
+                dragElastic={0.1}
                 dragSnapToOrigin
                 dragMomentum={false}
+                dragTransition={{ bounceStiffness: 400, bounceDamping: 25 }}
                 onDragEnd={(event, info) => onDragEnd?.(event, info, number)}
                 whileHover={{
-                    scale: 1.12,
-                    boxShadow: `0 0 35px ${orbColor.glow}, inset 0 0 20px ${orbColor.glow}`,
+                    scale: 1.1,
+                    boxShadow: `0 0 35px ${orbColor.glow}, inset 0 0 25px ${orbColor.glow}`,
+                    zIndex: 10,
                 }}
-                whileTap={{
-                    scale: 0.95,
-                    boxShadow: `0 0 45px ${orbColor.glow}, inset 0 0 25px ${orbColor.glow}`,
+                whileTap={{ scale: 0.9 }}
+                whileDrag={{
+                    scale: 1.15,
+                    boxShadow: `0 0 50px ${orbColor.glow}, inset 0 0 30px ${orbColor.glow}`,
+                    zIndex: 50,
+                    cursor: 'grabbing',
                 }}
-                // If wrong, apply shake animation
                 animate={isWrong ? 'shake' : undefined}
                 variants={shakeVariants}
                 role="button"
-                aria-label={`Number ${number}. Drag to answer slot.`}
                 tabIndex={0}
                 id={`orb-${number}-${index}`}
             >
+                {/* 1. Inner Rotating Light Rays */}
+                <div className="orb-inner-light opacity-60" style={{ background: `conic-gradient(from 0deg, transparent 0%, ${orbColor.glow} 20%, transparent 40%, ${orbColor.glow} 60%, transparent 80%)` }} />
+
+                {/* 2. 3D Depth Highlight */}
+                <div className="orb-depth-highlight" />
+
+                {/* 3. Ripple Effect (on click/tap override) */}
+                <div className="orb-ripple" style={{ borderColor: orbColor.border }} />
+
                 {/* Inner shimmer ring */}
-                <motion.div
-                    className="absolute inset-1 rounded-full"
+                <div
+                    className="absolute inset-1.5 rounded-full pointer-events-none"
                     style={{
                         border: `1px solid ${orbColor.border}`,
-                        opacity: 0.3,
+                        opacity: 0.2,
                     }}
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
                 />
 
-                {/* Number text */}
+                {/* Number/Operator text */}
                 <span
-                    className="text-2xl md:text-3xl font-bold relative z-10 drop-shadow-lg"
-                    style={{ color: orbColor.text, textShadow: `0 0 10px ${orbColor.glow}` }}
+                    className="relative z-10 drop-shadow-lg"
+                    style={{
+                        color: orbColor.text,
+                        textShadow: `0 0 8px ${orbColor.glow}`,
+                        fontSize: isOperatorMode ? '1.75rem' : '1.5rem',
+                        fontWeight: 700,
+                    }}
                 >
                     {number}
                 </span>
